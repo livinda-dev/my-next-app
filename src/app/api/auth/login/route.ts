@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
 
     if (!user) {
       return Response.json(
-        { ok: false, error: "No account found with this email. Please check your email and try again." },
+        { ok: false, error: "No account found with this email. Please check your email or sign up." },
         { status: 404 }
       );
     }
