@@ -82,6 +82,7 @@ export async function GET(req: NextRequest) {
       body: JSON.stringify({
         url: webhookUrl,
         secret_token: webhookSecret,
+        allowed_updates: ["message", "edited_message", "callback_query"],
       }),
     });
     const json = await res.json();
