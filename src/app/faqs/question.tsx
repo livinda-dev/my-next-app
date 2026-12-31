@@ -14,18 +14,18 @@ export default function QuestionSection() {
         <div className="space-y-4 sm:space-y-6 md:space-y-8">
           {faqData.map((faq, index) => (
             <div key={index}>
-              <div className="border py-6 sm:py-7 md:py-8 px-2 sm:px-3 md:px-4 lg:px-10">
+              <div className="border border-gray-200 bg-white rounded-lg py-4 sm:py-6 md:py-7 px-4 sm:px-6 lg:px-10">
                 <button
-                  className="w-full flex justify-between items-center cursor-pointer gap-4"
+                  className="w-full flex justify-between items-center cursor-pointer gap-3 sm:gap-4"
                   onClick={() => toggleFaq(index)}
                 >
-                  <p className="text-base sm:text-lg md:text-xl font-tamdan-regular text-left">
+                  <p className="text-sm sm:text-lg md:text-xl font-tamdan-regular text-left break-words">
                     {faq.question}
                   </p>
                   <img
                     src="/icons/arrowDown.png"
                     alt="arrow"
-                    className={`transform transition-transform flex-shrink-0 ${
+                    className={`w-4 h-4 sm:w-5 sm:h-5 object-contain transform transition-transform flex-shrink-0 ${
                       openIndex === index ? "rotate-180" : ""
                     }`}
                   />
@@ -37,9 +37,10 @@ export default function QuestionSection() {
                       animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.3 }}
+                      className="overflow-hidden"
                     >
                       <Divider/>
-                      <p className="text-sm sm:text-base md:text-lg mt-4 leading-relaxed">{faq.answer}</p>
+                      <p className="text-sm sm:text-base md:text-lg mt-4 leading-relaxed break-words">{faq.answer}</p>
                     </motion.div>
                   )}
                 </AnimatePresence>

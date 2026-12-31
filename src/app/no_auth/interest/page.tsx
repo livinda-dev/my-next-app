@@ -44,7 +44,7 @@ export default function NoAuthLandingPage() {
   return (
     <div className="min-h-screen flex flex-col items-center">
       {/* Title */}
-      <div className="max-w-6xl w-full">
+      <div className="max-w-6xl w-full px-4 sm:px-6 md:px-8">
         <p className="text-color text-center text-xl sm:text-2xl md:text-3xl lg:text-4xl font-[TamdanRegular] sm:mt-6">
           Discover smarter searching with{" "}
           <span className="font-bold primary-color text-lg sm:text-xl md:text-2xl lg:text-3xl">TAMDAN</span>

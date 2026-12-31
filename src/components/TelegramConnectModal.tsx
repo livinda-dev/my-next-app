@@ -115,7 +115,7 @@ export default function TelegramConnectModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn">
       <div
-        className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden text-center"
+        className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-slate-100 text-center"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header decoration */}
@@ -189,10 +189,10 @@ export default function TelegramConnectModal({
                     <img
                       src={qrDataUrl}
                       alt="Telegram Bot Connection QR Code"
-                      className="w-52 h-52 mx-auto rounded-lg"
+                      className="w-44 h-44 sm:w-52 sm:h-52 mx-auto rounded-lg"
                     />
                   ) : (
-                    <div className="w-52 h-52 flex items-center justify-center text-slate-400 text-xs">
+                    <div className="w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center text-slate-400 text-xs">
                       Generating QR...
                     </div>
                   )}

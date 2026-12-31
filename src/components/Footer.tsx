@@ -51,7 +51,7 @@ export default function Footer() {
           {settings.email && (
             <a
               href={`mailto:${settings.email}`}
-              className="font-[TamdanRegular] text-sm md:text-base flex items-center gap-1 hover:opacity-90 transition-opacity"
+              className="font-[TamdanRegular] text-sm md:text-base flex flex-wrap items-center gap-1 hover:opacity-90 transition-opacity break-all"
             >
               <strong className="font-[TamdanBold] flex-shrink-0">Email:</strong>
               <span>{settings.email}</span>
@@ -62,7 +62,7 @@ export default function Footer() {
         <Divider />
 
         {/* Public Legal Links */}
-        <div className="flex justify-center items-center gap-4 sm:gap-6 mt-4 text-xs font-[TamdanRegular] text-gray-200">
+        <div className="flex flex-wrap justify-center items-center gap-3 sm:gap-6 mt-4 text-xs font-[TamdanRegular] text-gray-200">
           <Link href="/privacy" className="hover:underline hover:text-white transition">
             Privacy Policy
           </Link>

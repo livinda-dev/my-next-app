@@ -199,7 +199,7 @@ export default function AskSection() {
               {questions.map((q) => (
                 <div
                   key={q.id}
-                  className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 sm:p-6 space-y-3"
+                  className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-6 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
@@ -223,14 +223,14 @@ export default function AskSection() {
                     </div>
                   </div>
 
-                  <p className="text-gray-800 font-medium text-sm sm:text-base leading-relaxed">
+                  <p className="text-gray-800 font-medium text-sm sm:text-base leading-relaxed break-words">
                     {q.question}
                   </p>
 
                   {/* Admin Reply Box */}
                   {q.answer ? (
-                    <div className="mt-3 p-4 bg-[#00355A]/5 border-l-4 border-[#00355A] rounded-r-lg space-y-1">
-                      <div className="flex items-center justify-between">
+                    <div className="mt-3 p-3.5 sm:p-4 bg-[#00355A]/5 border-l-4 border-[#00355A] rounded-r-lg space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="text-xs font-bold text-[#00355A]">
                           Reply from TAMDAN Support
                         </span>
@@ -240,7 +240,7 @@ export default function AskSection() {
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line pt-1">
+                      <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line break-words pt-1">
                         {q.answer}
                       </p>
                     </div>

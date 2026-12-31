@@ -207,24 +207,24 @@ export default function ChangeEmailPage() {
 
   return (
     <main className="min-h-screen background-color">
-      <div className="max-w-4xl mx-auto px-8 py-12">
-        <h2 className="text-2xl font-[TamdanBold] primary-color mb-6 text-center">
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 md:px-8 py-6 sm:py-10 md:py-12">
+        <h2 className="text-xl sm:text-2xl font-[TamdanBold] primary-color mb-6 text-center">
           Updating Email
         </h2>
 
-        <div className="bg-white rounded-lg shadow-lg p-8 space-y-6">
+        <div className="bg-white rounded-xl shadow-lg p-5 sm:p-8 space-y-6">
           <div className="space-y-4">
             {currentEmail && (
               <div>
-                <label className="text-sm text-gray-500 block">Current Email</label>
-                <p className="text-lg text-gray-900 font-medium">{currentEmail}</p>
+                <label className="text-xs sm:text-sm text-gray-500 block">Current Email</label>
+                <p className="text-base sm:text-lg text-gray-900 font-medium break-all">{currentEmail}</p>
               </div>
             )}
 
             {newEmail && (
               <div>
-                <label className="text-sm text-gray-500 block">New Email</label>
-                <p className="text-lg text-gray-900 font-medium">{newEmail}</p>
+                <label className="text-xs sm:text-sm text-gray-500 block">New Email</label>
+                <p className="text-base sm:text-lg text-gray-900 font-medium break-all">{newEmail}</p>
               </div>
             )}
 

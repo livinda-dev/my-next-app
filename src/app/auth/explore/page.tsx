@@ -154,25 +154,25 @@ export default function AuthExplorePage(_: Props) {
           <div className="w-4 h-4 bg-primary-color rounded-full animate-bounce [animation-delay:-.4s]"></div>
         </div>
         <p className="mt-4 text-gray-600 font-medium text-sm sm:text-base">
-          Loading your profile...
+          Loading trending news...
         </p>
       </div>
     );
   }
 
   return (
-    <div className="px-4 sm:px-6 md:px-12 lg:px-[120px]">
+    <div className="px-4 sm:px-6 md:px-12 lg:px-[120px] overflow-x-hidden">
       {/* HEADER */}
-      <div className="text-center py-10">
-        <h1 className="text-3xl md:text-4xl lg:text-5xl font-semibold">
+      <div className="text-center py-6 sm:py-10">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-semibold leading-tight">
           Explore Trending News of{" "}
           <span className="primary-color font-bold">TAMDAN</span>
         </h1>
       </div>
 
       {/* CATEGORIES */}
-      <div className="overflow-x-auto scrollbar-hide mb-6">
-        <div className="flex gap-2">
+      <div className="overflow-x-auto scrollbar-hide mb-6 -mx-4 px-4 sm:mx-0 sm:px-0">
+        <div className="flex gap-2 w-max sm:w-auto sm:flex-wrap">
           {CATEGORIES.map((category) => (
             <button
               key={category}
@@ -180,7 +180,7 @@ export default function AuthExplorePage(_: Props) {
                 setSelectedCategory(category);
                 setPage(1);
               }}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap cursor-pointer ${
                 selectedCategory === category
                   ? "bg-gray-900 text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
@@ -193,13 +193,13 @@ export default function AuthExplorePage(_: Props) {
       </div>
       {/* TOPICS */}
       {mappedTopics.map((topic, i) => (
-        <div key={i} className="border-t pt-6">
+        <div key={i} className="border-t pt-5 sm:pt-6">
           <button
-            className="flex items-center gap-2 font-semibold text-lg w-full text-left"
+            className="flex items-center gap-2 font-semibold text-base sm:text-lg w-full text-left cursor-pointer"
             onClick={() => toggle(i)}
           >
             <ChevronRightIcon
-              className={`h-5 w-5 transition-transform ${
+              className={`h-5 w-5 flex-shrink-0 transition-transform ${
                 openSections.includes(i) ? "rotate-90" : ""
               }`}
             />
@@ -207,39 +207,44 @@ export default function AuthExplorePage(_: Props) {
           </button>
 
           {openSections.includes(i) && (
-            <div className="mt-4 space-y-6 pl-7">
-              <p className="text-gray-700">{topic.section_summary}</p>
+            <div className="mt-4 space-y-4 sm:space-y-6 pl-0 sm:pl-7">
+              <p className="text-sm sm:text-base text-gray-700">{topic.section_summary}</p>
 
               {topic.articles.map((a, j) => (
-                <div key={j} className="border rounded p-4 flex justify-between">
-                  <div>
-                    <h3 className="font-semibold text-gray-900">
-                    {a.article_title}
-                  </h3>
-                  <p className="text-sm text-gray-700 mt-2">{a.summary}</p>
-                  <p className="text-sm mt-2 text-primary-color">
-                    Source: {a.source_name}
-                  </p>
-                  <a
-                    href={a.url}
-                    target="_blank"
-                    className="text-sm text-indigo-600 underline mt-2 inline-block"
-                  >
-                    Read Full Article →
-                  </a>
+                <div
+                  key={j}
+                  className="border border-gray-200 bg-white rounded-xl p-4 sm:p-5 flex flex-col-reverse sm:flex-row gap-4 justify-between items-start shadow-xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold text-base sm:text-lg text-gray-900 break-words leading-snug">
+                      {a.article_title}
+                    </h3>
+                    <p className="text-sm text-gray-700 mt-2 break-words leading-relaxed">
+                      {a.summary}
+                    </p>
+                    <p className="text-xs sm:text-sm mt-2 text-primary-color font-medium">
+                      Source: {a.source_name}
+                    </p>
+                    <a
+                      href={a.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-indigo-600 underline mt-2 inline-block"
+                    >
+                      Read Full Article →
+                    </a>
+                  </div>
+                  {a.image && (
+                    <div className="w-full sm:w-[200px] md:w-[248px] flex-shrink-0">
+                      <img
+                        src={a.image}
+                        alt={a.article_title}
+                        className="w-full h-44 sm:h-[128px] object-cover rounded-lg"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
                     </div>
-                    <div>
-                      {a.image && (
-                    <img
-                      src={a.image}
-                      alt={a.article_title}
-                      className="w-[248px] h-[128px] object-cover rounded-md mt-3"
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                    />
                   )}
-
-                      </div>
                 </div>
               ))}
             </div>
@@ -249,11 +254,11 @@ export default function AuthExplorePage(_: Props) {
 
       {/* PAGINATION */}
       {total > PAGE_SIZE && (
-        <div className="flex justify-center items-center gap-4 my-10">
+        <div className="flex flex-wrap justify-center items-center gap-3 sm:gap-4 my-8 sm:my-10">
           <button
             disabled={page === 1}
             onClick={() => setPage((p) => p - 1)}
-            className="px-4 py-2 bg-gray-100 rounded disabled:opacity-50"
+            className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium disabled:opacity-50 cursor-pointer"
           >
             ← Prev
           </button>
@@ -265,7 +270,7 @@ export default function AuthExplorePage(_: Props) {
           <button
             disabled={page >= Math.ceil(total / PAGE_SIZE)}
             onClick={() => setPage((p) => p + 1)}
-            className="px-4 py-2 bg-gray-100 rounded disabled:opacity-50"
+            className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium disabled:opacity-50 cursor-pointer"
           >
             Next →
           </button>

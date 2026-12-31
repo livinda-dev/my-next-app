@@ -12,11 +12,11 @@ export const metadata: Metadata = {
 
 export default function TermsOfServicePage() {
   return (
-    <div className="px-4 sm:px-6 md:px-12 lg:px-[120px] max-w-4xl mx-auto">
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-10 md:p-12 space-y-8">
+    <div className="px-4 sm:px-6 md:px-8 max-w-4xl mx-auto">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-8 md:p-12 space-y-6 sm:space-y-8 break-words">
         {/* Header */}
-        <div className="border-b border-gray-100 pb-6">
-          <h1 className="text-3xl sm:text-4xl font-bold text-[#00355A]">
+        <div className="border-b border-gray-100 pb-5 sm:pb-6">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-[#00355A]">
             Terms of Service
           </h1>
           <p className="text-sm text-gray-500 mt-2">

@@ -34,15 +34,19 @@ export default function NewsModal({ topic, onClose }: Props) {
   }
 
   return (
-    <div className="fixed inset-0  bg-opacity-10 backdrop-blur-sm z-50 flex justify-center items-center"
+    <div
+      className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex justify-center items-center p-3 sm:p-4"
       onClick={handleBackdropClick}
     >
-      <div className="bg-secondary-color p-8 rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-2xl font-bold">{topic.section_title}</h2>
+      <div className="bg-white p-4 sm:p-6 md:p-8 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-start gap-3 mb-4">
+          <h2 className="text-xl sm:text-2xl font-bold text-[#00355A] break-words">
+            {topic.section_title}
+          </h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-800"
+            aria-label="Close modal"
+            className="text-gray-500 hover:text-gray-800 flex-shrink-0 p-1 cursor-pointer"
           >
             <svg
               className="w-6 h-6"
@@ -60,42 +64,48 @@ export default function NewsModal({ topic, onClose }: Props) {
             </svg>
           </button>
         </div>
-        <p className="text-gray-600 mb-6">{topic.section_summary}</p>
+        <p className="text-sm sm:text-base text-gray-600 mb-6 leading-relaxed break-words">
+          {topic.section_summary}
+        </p>
         <div className="space-y-6">
           {topic.articles.map((article, index) => {
             const imageUrl = article.image || article.image_url;
             return (
               <div key={index} className="border-t pt-4">
-                <h3 className="font-semibold text-lg">{article.article_title}</h3>
+                <h3 className="font-semibold text-base sm:text-lg text-gray-900 break-words">
+                  {article.article_title}
+                </h3>
                 {imageUrl && (
                   <img
                     src={imageUrl}
                     alt={article.article_title}
-                    className="w-full max-h-72 object-cover rounded-lg mt-3 mb-3 border border-gray-100 shadow-sm"
+                    className="w-full max-h-60 sm:max-h-72 object-cover rounded-lg mt-3 mb-3 border border-gray-100 shadow-sm"
                     onError={(e) => {
                       (e.target as HTMLElement).style.display = "none";
                     }}
                   />
                 )}
-                <div className="flex items-center gap-2 text-sm text-gray-500 mt-1">
+                <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-500 mt-1">
                   {article.source_name && (
                     <img
                       src={`https://www.google.com/s2/favicons?domain=${article.source_name}&sz=32`}
                       alt=""
-                      className="w-4 h-4 rounded-sm inline-block"
+                      className="w-4 h-4 rounded-sm inline-block flex-shrink-0"
                       onError={(e) => {
                         (e.target as HTMLElement).style.display = "none";
                       }}
                     />
                   )}
-                  <span>Source: {article.source_name}</span>
+                  <span className="truncate">Source: {article.source_name}</span>
                 </div>
-                <p className="mt-2 text-gray-700">{article.summary}</p>
+                <p className="mt-2 text-sm sm:text-base text-gray-700 leading-relaxed break-words">
+                  {article.summary}
+                </p>
                 <a
                   href={article.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary-color hover:underline mt-2 inline-block underline text-blue-600 text-sm font-medium"
+                  className="text-blue-600 hover:underline mt-2 inline-block underline text-sm font-medium"
                 >
                   Read Full Article
                 </a>

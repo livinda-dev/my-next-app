@@ -445,12 +445,12 @@ export default function ProfilePage() {
               Email
             </label>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-              <p className="text-base sm:text-lg text-gray-900 font-medium">
+              <p className="text-base sm:text-lg text-gray-900 font-medium break-all min-w-0">
                 {user.email ?? "—"}
               </p>
               <button
                 onClick={handleChangeEmailClick}
-                className="px-4 py-2 text-sm text-white bg-primary-color hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap cursor-pointer rounded"
+                className="w-full sm:w-auto px-4 py-2 text-sm text-white bg-primary-color hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap cursor-pointer rounded"
               >
                 Change Email
               </button>
@@ -476,7 +476,7 @@ export default function ProfilePage() {
               </div>
               <button
                 onClick={() => handleOpenPhoneModal(false)}
-                className="px-4 py-2 text-sm text-white bg-primary-color hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap cursor-pointer rounded"
+                className="w-full sm:w-auto px-4 py-2 text-sm text-white bg-primary-color hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap cursor-pointer rounded"
               >
                 {user.phone_number ? "Change Phone" : "Add Phone"}
               </button>
@@ -489,13 +489,13 @@ export default function ProfilePage() {
               Telegram bot
             </label>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-              <div>
+              <div className="min-w-0">
                 {user.chat_id ? (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
                       ● Connected
                     </span>
-                    <span className="text-xs text-gray-500 font-mono">
+                    <span className="text-xs text-gray-500 font-mono break-all">
                       (Chat ID: {user.chat_id})
                     </span>
                   </div>
@@ -505,7 +505,7 @@ export default function ProfilePage() {
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {user.chat_id ? (
                   <>
                     <button

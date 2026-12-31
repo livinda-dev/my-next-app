@@ -6,6 +6,7 @@ import React, { useEffect, useState, useRef } from "react";
 import GoogleSignInModal from "@/components/googleButton";
 import Alert from "@/components/alert";
 import TelegramConnectModal from "@/components/TelegramConnectModal";
+import { clearClientSession, forceAutoLogout, isTokenExpired } from "@/lib/clientAuth";
 
 function decodeJwtPayload<T = unknown>(jwt?: string): T | null {
   if (!jwt) return null;
@@ -54,17 +55,12 @@ export default function NavBar() {
   };
 
   const logout = () => {
-    try {
-      localStorage.removeItem("session");
-      localStorage.removeItem("currentEmail");
-      localStorage.removeItem("currentIdToken");
-      localStorage.removeItem("userId");
-      localStorage.removeItem("email");
-      localStorage.removeItem("username");
-      localStorage.removeItem("user");
-      localStorage.removeItem("phone_number");
-    } catch { }
+    clearClientSession();
     setIsLoggedIn(false);
+    setUserEmail(null);
+    setUserName(null);
+    setUserChatId(null);
+    setUserPhoneNumber(null);
     router.replace("/");
   };
 
@@ -92,10 +88,15 @@ export default function NavBar() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const err = params.get("auth_error");
+      const sessionExpired = params.get("session_expired");
       if (err) {
         setAuthError(decodeURIComponent(err));
         setIsGoogleModalOpen(true);
-        // Clean up URL parameter without page reload
+        const newUrl = window.location.pathname;
+        window.history.replaceState({}, document.title, newUrl);
+      } else if (sessionExpired === "1") {
+        setAuthError("Your session has expired. Please sign in again.");
+        setIsGoogleModalOpen(true);
         const newUrl = window.location.pathname;
         window.history.replaceState({}, document.title, newUrl);
       }
@@ -112,32 +113,38 @@ export default function NavBar() {
         return;
       }
 
-      setIsLoggedIn(true);
-
       try {
-        const parsed = JSON.parse(sessionRaw) as { id_token?: string };
-        const idToken = parsed.id_token;
-        if (!idToken) {
+        const parsed = JSON.parse(sessionRaw) as { id_token?: string; access_token?: string };
+        const idToken = parsed.id_token || parsed.access_token;
+        if (!idToken || isTokenExpired(idToken)) {
           setIsLoggedIn(false);
+          forceAutoLogout();
           return;
         }
 
-        // Try fetching profile from server (uses same Authorization check as /profile page)
+        setIsLoggedIn(true);
+
+        // Fetch profile from server (also verifies token signature server-side)
         const res = await fetch("/api/profile", {
           headers: { Authorization: `Bearer ${idToken}` },
         });
+
+        if (res.status === 401) {
+          setIsLoggedIn(false);
+          forceAutoLogout();
+          return;
+        }
+
         const json = await res.json();
 
         if (json?.ok && json.user) {
           setUserEmail(json.user.email ?? null);
           setUserChatId(json.user.chat_id ?? null);
           setUserPhoneNumber(json.user.phone_number ?? null);
-          // prefer username from DB; fall back to name claim
           const nameFromJwt =
             decodeJwtPayload<{ name?: string }>(idToken)?.name ?? null;
           setUserName(json.user.username ?? nameFromJwt);
         } else {
-          // fallback to token decode for basic display
           const claims = decodeJwtPayload<{ email?: string; name?: string }>(
             idToken
           );
@@ -147,18 +154,6 @@ export default function NavBar() {
         }
       } catch (err) {
         console.error("NavBar loadUser failed", err);
-        try {
-          const parsed = JSON.parse(
-            localStorage.getItem("session") || "{}"
-          ) as {
-            id_token?: string;
-          };
-          const claims = decodeJwtPayload<{ email?: string; name?: string }>(
-            parsed.id_token
-          );
-          setUserEmail(claims?.email ?? null);
-          setUserName(claims?.name ?? null);
-        } catch { }
       }
     }
 
@@ -403,9 +398,10 @@ export default function NavBar() {
 
         {/* Mobile Navigation */}
         {isMobileMenuOpen && (
-          <div className="md:hidden pb-3 space-y-1">
+          <div className="md:hidden pb-3 space-y-1 border-t border-gray-200/70 pt-2">
             <Link
               href="/interest"
+              onClick={() => setIsMobileMenuOpen(false)}
               className="block px-3 py-2 rounded-md text-sm font-medium text-color"
             >
               INTERESTS
@@ -413,6 +409,7 @@ export default function NavBar() {
             {isLoggedIn && (
               <Link
                 href="/edition"
+                onClick={() => setIsMobileMenuOpen(false)}
                 className="block px-3 py-2 rounded-md text-sm font-medium text-color"
               >
                 EDITION
@@ -420,12 +417,14 @@ export default function NavBar() {
             )}
             <Link
               href="/explore"
+              onClick={() => setIsMobileMenuOpen(false)}
               className="block px-3 py-2 rounded-md text-sm font-medium text-color"
             >
               EXPLORES
             </Link>
             <Link
               href="/faqs"
+              onClick={() => setIsMobileMenuOpen(false)}
               className="block px-3 py-2 rounded-md text-sm font-medium text-color"
             >
               FAQs
