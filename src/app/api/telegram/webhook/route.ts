@@ -1,14 +1,23 @@
 // src/app/api/telegram/webhook/route.ts
 import { NextRequest } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import {
   sendTelegramMessage,
+  answerCallbackQuery,
   escapeTelegramHtml,
   SITE_URL,
 } from "@/lib/telegram";
 import { timingSafeStringEqual } from "@/lib/auth";
 
 export const runtime = "nodejs";
+
+const DEFAULT_INSTANT_NEWS_LIMIT = 2;
+
+const INSTANT_BUTTON_MARKUP = {
+  inline_keyboard: [
+    [{ text: "⚡ Get Instant News", callback_data: "instant_news" }],
+  ],
+};
 
 function getSupabase() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -27,6 +36,223 @@ function getSupabase() {
   return createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false },
   });
+}
+
+function getTodayCambodiaDate(): string {
+  return new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Phnom_Penh",
+  });
+}
+
+async function handleInstantNewsRequest(
+  supabase: SupabaseClient,
+  chatId: string | number
+): Promise<Response> {
+  try {
+    // 1. Find linked user
+    const { data: user, error: userErr } = await supabase
+      .from("users")
+      .select(
+        "id, phone_number, is_active, instant_news_limit, daily_instant_count, last_instant_date"
+      )
+      .eq("chat_id", String(chatId))
+      .maybeSingle();
+
+    if (userErr) {
+      console.error("[Telegram Instant] User lookup error:", userErr.message);
+      await sendTelegramMessage(
+        chatId,
+        "⚠️ Could not verify your account right now. Please try again shortly."
+      );
+      return Response.json({ status: "db_error" });
+    }
+
+    if (!user) {
+      await sendTelegramMessage(
+        chatId,
+        `❌ <b>Not Connected</b>\n\n` +
+          `Your Telegram account is not linked to TAMDAN yet.\n\n` +
+          `Please sign in and connect at: <a href="${SITE_URL}">${SITE_URL}</a>`,
+        { parse_mode: "HTML" }
+      );
+      return Response.json({ status: "not_linked" });
+    }
+
+    if (user.is_active === false) {
+      await sendTelegramMessage(
+        chatId,
+        "⚠️ Your TAMDAN account is currently inactive. Please contact support."
+      );
+      return Response.json({ status: "user_inactive" });
+    }
+
+    // 2. Ensure user has topics configured
+    const { data: topicsData, error: topicsErr } = await supabase
+      .from("topics")
+      .select("id, topic")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (topicsErr) {
+      console.error("[Telegram Instant] Topics lookup error:", topicsErr.message);
+      await sendTelegramMessage(
+        chatId,
+        "⚠️ Failed to load your topics. Please try again shortly."
+      );
+      return Response.json({ status: "topics_error" });
+    }
+
+    const cleanedTopics = (topicsData?.topic || "")
+      .split(/\r?\n/)
+      .map((line: string) => line.replace(/^[•\-]\s*/, "").trim())
+      .filter((line: string) => line.length > 0);
+
+    if (!topicsData?.id || cleanedTopics.length === 0) {
+      await sendTelegramMessage(
+        chatId,
+        `📌 <b>No Topics Found</b>\n\n` +
+          `Please add at least one news topic before requesting instant news.\n\n` +
+          `👉 <a href="${SITE_URL}/interest">Add your topics here</a>`,
+        { parse_mode: "HTML", disable_web_page_preview: true }
+      );
+      return Response.json({ status: "no_topics" });
+    }
+
+    // 3. Enforce per-user daily instant news limit (default: 2 per day in Asia/Phnom_Penh)
+    const today = getTodayCambodiaDate();
+    const lastDate = user.last_instant_date
+      ? String(user.last_instant_date).slice(0, 10)
+      : null;
+    const dailyLimit =
+      typeof user.instant_news_limit === "number" && user.instant_news_limit >= 0
+        ? user.instant_news_limit
+        : DEFAULT_INSTANT_NEWS_LIMIT;
+    const usedToday = lastDate === today ? (user.daily_instant_count ?? 0) : 0;
+
+    if (usedToday >= dailyLimit) {
+      await sendTelegramMessage(
+        chatId,
+        `⏳ <b>Daily Instant News Limit Reached</b>\n\n` +
+          `You have used <b>${usedToday}/${dailyLimit}</b> instant news requests today.\n\n` +
+          `• Your instant news quota resets tomorrow.\n` +
+          `• Scheduled digests will still arrive automatically at <b>7:00 AM</b> and <b>7:00 PM</b>.`,
+        { parse_mode: "HTML" }
+      );
+      return Response.json({
+        status: "instant_limit_reached",
+        used: usedToday,
+        limit: dailyLimit,
+      });
+    }
+
+    // 4. Verify n8n webhook URL is configured
+    const n8nWebhookUrl = process.env.N8N_WEBHOOK_URL;
+    const n8nWebhookSecret = process.env.N8N_WEBHOOK_SECRET;
+    if (!n8nWebhookUrl) {
+      console.error("[Telegram Instant] N8N_WEBHOOK_URL is not configured");
+      await sendTelegramMessage(
+        chatId,
+        "⚠️ Instant news service is temporarily unavailable. Please try again later."
+      );
+      return Response.json({ status: "n8n_not_configured" });
+    }
+
+    // 5. Increment daily counter before triggering n8n (rollback if n8n fails)
+    const nextCount = usedToday + 1;
+    const { error: countErr } = await supabase
+      .from("users")
+      .update({
+        daily_instant_count: nextCount,
+        last_instant_date: today,
+      })
+      .eq("id", user.id);
+
+    if (countErr) {
+      console.error("[Telegram Instant] Counter update error:", countErr.message);
+      await sendTelegramMessage(
+        chatId,
+        "⚠️ Server error while processing your request. Please try again."
+      );
+      return Response.json({ status: "counter_update_failed" });
+    }
+
+    // 6. Trigger n8n workflow (uses existing webhook_immediate path with topic_id)
+    try {
+      const n8nRes = await fetch(n8nWebhookUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": "Tamdan-Web/1.0",
+          ...(n8nWebhookSecret ? { "X-N8N-Webhook-Secret": n8nWebhookSecret } : {}),
+        },
+        body: JSON.stringify({
+          topic_id: topicsData.id,
+          source: "telegram_instant",
+        }),
+      });
+
+      if (!n8nRes.ok) {
+        const errBody = await n8nRes.text().catch(() => "");
+        console.error(
+          `[Telegram Instant] n8n webhook failed (${n8nRes.status}):`,
+          errBody.slice(0, 300)
+        );
+        // Roll back counter so the user doesn't lose a daily credit
+        await supabase
+          .from("users")
+          .update({
+            daily_instant_count: usedToday,
+            last_instant_date: lastDate,
+          })
+          .eq("id", user.id);
+
+        await sendTelegramMessage(
+          chatId,
+          "⚠️ Could not start your instant news digest right now. Your daily credit was not used — please try again in a moment."
+        );
+        return Response.json({ status: "n8n_failed", httpStatus: n8nRes.status });
+      }
+    } catch (webhookErr) {
+      console.error("[Telegram Instant] n8n fetch exception:", webhookErr);
+      await supabase
+        .from("users")
+        .update({
+          daily_instant_count: usedToday,
+          last_instant_date: lastDate,
+        })
+        .eq("id", user.id);
+
+      await sendTelegramMessage(
+        chatId,
+        "⚠️ Could not reach the news engine right now. Your daily credit was not used — please try again shortly."
+      );
+      return Response.json({ status: "n8n_exception" });
+    }
+
+    const remaining = Math.max(0, dailyLimit - nextCount);
+    await sendTelegramMessage(
+      chatId,
+      `⚡ <b>Generating Your Instant News Digest...</b>\n\n` +
+        `Our AI is researching the latest updates for your <b>${cleanedTopics.length}</b> topic${cleanedTopics.length === 1 ? "" : "s"}. Your news will arrive here shortly (usually 30–60 seconds).\n\n` +
+        `📊 Daily Instant News used: <b>${nextCount}/${dailyLimit}</b> (${remaining} remaining today)`,
+      { parse_mode: "HTML" }
+    );
+
+    return Response.json({
+      status: "instant_triggered",
+      topic_id: topicsData.id,
+      used: nextCount,
+      limit: dailyLimit,
+      remaining,
+    });
+  } catch (err) {
+    console.error("[Telegram Instant] Unexpected error:", err);
+    await sendTelegramMessage(
+      chatId,
+      "⚠️ Something went wrong while requesting instant news. Please try again later."
+    );
+    return Response.json({ status: "error" });
+  }
 }
 
 export async function GET() {
@@ -56,6 +282,30 @@ export async function POST(req: NextRequest) {
       return Response.json({ status: "no body" }, { status: 400 });
     }
 
+    const supabase = getSupabase();
+
+    // ==========================================
+    // 0. Handle Inline Button Callbacks (callback_query)
+    // ==========================================
+    if (update.callback_query) {
+      const cb = update.callback_query;
+      const cbChatId = cb.message?.chat?.id ?? cb.from?.id;
+      const cbData = String(cb.data || "").trim();
+
+      if (cb.id) {
+        await answerCallbackQuery(
+          cb.id,
+          cbData === "instant_news" ? "Requesting instant news..." : undefined
+        );
+      }
+
+      if (cbData === "instant_news" && cbChatId) {
+        return handleInstantNewsRequest(supabase, cbChatId);
+      }
+
+      return Response.json({ status: "callback_handled" });
+    }
+
     const message = update.message || update.edited_message;
     if (!message || !message.chat?.id) {
       return Response.json({ status: "no message" });
@@ -64,8 +314,6 @@ export async function POST(req: NextRequest) {
     const chatId = message.chat.id;
     const rawText = (message.text || "").trim();
     const cmdLower = rawText.toLowerCase();
-
-    const supabase = getSupabase();
 
     // ==========================================
     // 1. Handle /start [one_time_token]
@@ -171,8 +419,8 @@ export async function POST(req: NextRequest) {
               chatId,
               `✅ <b>Already Connected!</b>\n\n` +
               `Your Telegram account is already linked to <b>${safePhone}</b>.\n\n` +
-              `Daily news will be sent to you at 7:00 AM every day based on your selected topics.`,
-              { parse_mode: "HTML" }
+              `Daily news digests arrive at <b>7:00 AM</b> and <b>7:00 PM</b>, or tap below / type <b>/instant</b> anytime.`,
+              { parse_mode: "HTML", reply_markup: INSTANT_BUTTON_MARKUP }
             );
             return Response.json({ status: "already_linked" });
           }
@@ -198,9 +446,9 @@ export async function POST(req: NextRequest) {
           await sendTelegramMessage(
             chatId,
             `✅ <b>Successfully linked to ${safePhone}!</b>\n\n` +
-            `You will now receive your daily personalized news summaries here at 7:00 AM.\n\n` +
-            `Type <b>/topics</b> to view your active news topics.`,
-            { parse_mode: "HTML" }
+            `You will receive your daily personalized news summaries here at <b>7:00 AM</b> and <b>7:00 PM</b>.\n\n` +
+            `Type <b>/topics</b> to view your active topics or <b>/instant</b> to get news right now.`,
+            { parse_mode: "HTML", reply_markup: INSTANT_BUTTON_MARKUP }
           );
 
           return Response.json({ status: "linked_via_token" });
@@ -225,9 +473,9 @@ export async function POST(req: NextRequest) {
             chatId,
             `✅ You're already connected to TAMDAN!\n\n` +
             `Linked phone number: <b>${safePhone}</b>\n\n` +
-            `You'll receive news updates here automatically at 7:00 AM every day based on your selected topics.\n\n` +
+            `You'll receive news updates automatically at <b>7:00 AM</b> and <b>7:00 PM</b> every day, or tap below / type <b>/instant</b> for on-demand news.\n\n` +
             `Type <b>/topics</b> to view your topics, or <b>/unlink</b> to disconnect this account.`,
-            { parse_mode: "HTML" }
+            { parse_mode: "HTML", reply_markup: INSTANT_BUTTON_MARKUP }
           );
           return Response.json({ status: "already_linked" });
         }
@@ -248,26 +496,38 @@ export async function POST(req: NextRequest) {
     }
 
     // ==========================================
-    // 2. Handle /help
+    // 2. Handle /instant (On-demand instant news)
+    // ==========================================
+    if (
+      cmdLower === "/instant" ||
+      cmdLower.startsWith("/instant@") ||
+      cmdLower === "instant"
+    ) {
+      return handleInstantNewsRequest(supabase, chatId);
+    }
+
+    // ==========================================
+    // 3. Handle /help
     // ==========================================
     if (cmdLower === "/help" || cmdLower === "help") {
       await sendTelegramMessage(
         chatId,
         `🤖 <b>TAMDAN News Bot Commands</b>\n\n` +
+        `• <b>/instant</b> — Get an instant news digest right now (up to 2/day)\n` +
         `• <b>/topics</b> — View your active news topics\n` +
         `• <b>/start</b> — Check connection status\n` +
         `• <b>/unlink</b> — Disconnect this Telegram account\n` +
         `• <b>/help</b> — Show this help message\n\n` +
         `📰 <b>About TAMDAN:</b>\n` +
-        `We curate AI-summarized news digests every day at 7:00 AM based on your selected interests.\n\n` +
+        `We curate AI-summarized news digests every day at 7:00 AM & 7:00 PM based on your selected interests.\n\n` +
         `🌐 Manage your topics & profile: <a href="${SITE_URL}">${SITE_URL}</a>`,
-        { parse_mode: "HTML" }
+        { parse_mode: "HTML", reply_markup: INSTANT_BUTTON_MARKUP }
       );
       return Response.json({ status: "help_sent" });
     }
 
     // ==========================================
-    // 3. Handle /topics
+    // 4. Handle /topics
     // ==========================================
     if (cmdLower === "/topics" || cmdLower === "/mytopics" || cmdLower === "topics") {
       try {
@@ -308,9 +568,13 @@ export async function POST(req: NextRequest) {
             chatId,
             `📌 <b>Your Subscribed Topics:</b>\n\n` +
             `${topicBullets}\n\n` +
-            `⏰ <i>Daily personalized news digests are delivered every morning at 7:00 AM.</i>\n\n` +
+            `⏰ <i>Daily personalized news digests are delivered at 7:00 AM & 7:00 PM.</i>\n\n` +
             `👉 <a href="${SITE_URL}/interest">Click here to edit your topics</a>`,
-            { parse_mode: "HTML", disable_web_page_preview: true }
+            {
+              parse_mode: "HTML",
+              disable_web_page_preview: true,
+              reply_markup: INSTANT_BUTTON_MARKUP,
+            }
           );
         } else {
           await sendTelegramMessage(
@@ -331,7 +595,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ==========================================
-    // 4. Handle /unlink
+    // 5. Handle /unlink
     // ==========================================
     if (cmdLower === "/unlink" || cmdLower === "unlink") {
       try {
@@ -371,12 +635,12 @@ export async function POST(req: NextRequest) {
     }
 
     // ==========================================
-    // 5. Default Echo (HTML-escaped)
+    // 6. Default Echo (HTML-escaped)
     // ==========================================
     await sendTelegramMessage(
       chatId,
       `You said: ${escapeTelegramHtml(rawText)}\n\n` +
-      `Type <b>/help</b> to see available commands or <b>/topics</b> to view your news interests.`,
+      `Type <b>/instant</b> for immediate news, <b>/topics</b> to view your interests, or <b>/help</b> for all commands.`,
       { parse_mode: "HTML" }
     );
 

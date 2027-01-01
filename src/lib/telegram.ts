@@ -88,9 +88,43 @@ export function splitIntoChunks(text: string, maxLen = MAX_TELEGRAM_MESSAGE_LENG
   return chunks;
 }
 
+export interface InlineKeyboardButton {
+  text: string;
+  callback_data?: string;
+  url?: string;
+}
+
 export interface SendMessageOptions {
   parse_mode?: "HTML" | "Markdown";
   disable_web_page_preview?: boolean;
+  reply_markup?: {
+    inline_keyboard: InlineKeyboardButton[][];
+  };
+}
+
+/**
+ * Answers a Telegram callback_query so the inline button loading spinner clears immediately.
+ */
+export async function answerCallbackQuery(
+  callbackQueryId: string,
+  text?: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!TELEGRAM_API_URL) {
+    return { ok: false, error: "TELEGRAM_BOT_TOKEN is not configured" };
+  }
+  try {
+    const res = await fetch(`${TELEGRAM_API_URL}/answerCallbackQuery`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        callback_query_id: callbackQueryId,
+        ...(text ? { text } : {}),
+      }),
+    });
+    return { ok: res.ok };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 /**
@@ -114,6 +148,7 @@ export async function sendTelegramMessage(
         text,
         parse_mode: options.parse_mode,
         disable_web_page_preview: options.disable_web_page_preview,
+        ...(options.reply_markup ? { reply_markup: options.reply_markup } : {}),
       }),
     });
 
@@ -134,6 +169,7 @@ export async function sendTelegramMessage(
           chat_id: chatId,
           text: plainText,
           disable_web_page_preview: options.disable_web_page_preview,
+          ...(options.reply_markup ? { reply_markup: options.reply_markup } : {}),
         }),
       });
 

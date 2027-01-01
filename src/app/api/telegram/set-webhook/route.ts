@@ -87,10 +87,32 @@ export async function GET(req: NextRequest) {
     });
     const json = await res.json();
 
+    // Register bot command menu so /instant appears in Telegram's "/" button
+    let commandsResponse = null;
+    try {
+      const cmdRes = await fetch(`${TELEGRAM_API_URL}/setMyCommands`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          commands: [
+            { command: "instant", description: "Get an instant news digest now (2/day)" },
+            { command: "topics", description: "View your active news topics" },
+            { command: "start", description: "Check connection status" },
+            { command: "unlink", description: "Disconnect this Telegram account" },
+            { command: "help", description: "Show available commands" },
+          ],
+        }),
+      });
+      commandsResponse = await cmdRes.json();
+    } catch {
+      // Non-fatal if setMyCommands fails
+    }
+
     return Response.json({
       success: json.ok === true,
       registered_webhook: webhookUrl,
       telegram_response: json,
+      commands_response: commandsResponse,
     });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err);
