@@ -94,12 +94,29 @@ export interface InlineKeyboardButton {
   url?: string;
 }
 
+export interface ReplyKeyboardButton {
+  text: string;
+}
+
+export type TelegramReplyMarkup =
+  | {
+      inline_keyboard: InlineKeyboardButton[][];
+    }
+  | {
+      keyboard: ReplyKeyboardButton[][];
+      resize_keyboard?: boolean;
+      is_persistent?: boolean;
+      one_time_keyboard?: boolean;
+      input_field_placeholder?: string;
+    }
+  | {
+      remove_keyboard: true;
+    };
+
 export interface SendMessageOptions {
   parse_mode?: "HTML" | "Markdown";
   disable_web_page_preview?: boolean;
-  reply_markup?: {
-    inline_keyboard: InlineKeyboardButton[][];
-  };
+  reply_markup?: TelegramReplyMarkup;
 }
 
 /**

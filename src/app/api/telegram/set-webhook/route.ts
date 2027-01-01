@@ -108,11 +108,31 @@ export async function GET(req: NextRequest) {
       // Non-fatal if setMyCommands fails
     }
 
+    // Register the blue "Dashboard" web_app menu button next to the input bar
+    let menuButtonResponse = null;
+    try {
+      const menuRes = await fetch(`${TELEGRAM_API_URL}/setChatMenuButton`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          menu_button: {
+            type: "web_app",
+            text: "Dashboard",
+            web_app: { url: siteUrl },
+          },
+        }),
+      });
+      menuButtonResponse = await menuRes.json();
+    } catch {
+      // Non-fatal if setChatMenuButton fails
+    }
+
     return Response.json({
       success: json.ok === true,
       registered_webhook: webhookUrl,
       telegram_response: json,
       commands_response: commandsResponse,
+      menu_button_response: menuButtonResponse,
     });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err);
